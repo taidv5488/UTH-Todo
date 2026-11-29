@@ -1,6 +1,8 @@
 package com.example.bt4_oop
 
 import android.util.Log
+import com.example.bt4_oop.data.model.DayOption
+import com.example.bt4_oop.data.model.TodoTask
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

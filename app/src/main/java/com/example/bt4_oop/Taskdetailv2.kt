@@ -3,6 +3,7 @@ package com.example.bt4_oop
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -33,6 +34,7 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,14 +42,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-
-// Màn "Chi tiết công việc" theo thiết kế mới (Tuần 04).
-// Dùng lại TodoState, AppColors, CategoryChip, CheckCircle, FieldLabel... đã có trong MainActivity.kt.
+import com.example.bt4_oop.data.model.Priority
+import com.example.bt4_oop.data.model.SubTask
+import com.example.bt4_oop.data.model.TodoTask
+import com.example.bt4_oop.ui.components.CategoryChip
+import com.example.bt4_oop.ui.components.CheckCircle
+import com.example.bt4_oop.ui.screens.FieldLabel
+import com.example.bt4_oop.ui.theme.AppColors
+import com.example.bt4_oop.ui.theme.DangerRedColor
+import com.example.bt4_oop.ui.theme.rememberAppColors
+import com.example.bt4_oop.ui.viewmodel.TodoViewModel
 
 @Composable
 private fun plainFieldColors(colors: AppColors) = TextFieldDefaults.colors(
@@ -76,7 +87,7 @@ private fun StatusChip(text: String, bg: Color, fg: Color) {
 }
 
 @Composable
-private fun InfoRow(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, value: String, colors: AppColors) {
+private fun InfoRow(icon: ImageVector, label: String, value: String, colors: AppColors) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -90,16 +101,16 @@ private fun InfoRow(icon: androidx.compose.ui.graphics.vector.ImageVector, label
 
 @Composable
 fun TaskDetailScreenV2(
-    state: TodoState,
+    viewModel: TodoViewModel,
     taskId: Int,
     backLabel: String,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val colors = rememberAppColors(state)
-    val task = state.tasks.find { it.id == taskId }
+    val colors = rememberAppColors(viewModel)
+    val tasks by viewModel.tasks.collectAsState()
+    val task = tasks.find { it.id == taskId }
 
-    // State đặt trước khi return sớm để thứ tự remember luôn ổn định
     var editing by remember { mutableStateOf(false) }
     var titleDraft by remember(task?.id) { mutableStateOf(task?.title ?: "") }
     var noteDraft by remember(task?.id) { mutableStateOf(task?.note ?: "") }
@@ -109,7 +120,6 @@ fun TaskDetailScreenV2(
     var showDeleteDialog by remember { mutableStateOf(false) }
     var apiStatus by remember { mutableStateOf("GET /tasks/$taskId …") }
 
-    // "Mở khi bấm một việc" -> GET /mock/teach/tasks/{id}
     LaunchedEffect(taskId) {
         TaskApi.getTask(taskId)
             .onSuccess { apiStatus = "GET /tasks/$taskId → 200 OK (${it.title})" }
@@ -120,7 +130,7 @@ fun TaskDetailScreenV2(
         Column(
             modifier = modifier.fillMaxSize().background(colors.screenBg).padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center
+            verticalArrangement = Arrangement.Center
         ) {
             Text("Công việc không tồn tại hoặc đã bị xóa.", color = colors.textMuted)
             Spacer(modifier = Modifier.height(16.dp))
@@ -131,12 +141,10 @@ fun TaskDetailScreenV2(
         return
     }
 
-    // PATCH / DELETE được gọi bên trong TodoState (updateTask, toggle, deleteTask)
-    fun saveTask(t: TodoTask) = state.updateTask(t)
-    fun toggleTask(t: TodoTask) = state.toggle(t.id)
-    fun removeTask(id: Int) = state.deleteTask(id)
+    fun saveTask(t: TodoTask) = viewModel.updateTask(t)
+    fun toggleTask(t: TodoTask) = viewModel.toggleTask(t.id)
+    fun removeTask(id: Int) = viewModel.deleteTask(id)
 
-    // ---- Hộp thoại xác nhận xóa công việc ----
     if (showDeleteDialog) {
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
@@ -147,7 +155,7 @@ fun TaskDetailScreenV2(
                     showDeleteDialog = false
                     removeTask(task.id)
                     onBack()
-                }) { Text("Xóa", color = DangerRed, fontWeight = FontWeight.Bold) }
+                }) { Text("Xóa", color = DangerRedColor, fontWeight = FontWeight.Bold) }
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteDialog = false }) { Text("Hủy", color = colors.textMuted) }
@@ -156,7 +164,6 @@ fun TaskDetailScreenV2(
         )
     }
 
-    // ---- Hộp thoại sửa việc nhỏ (icon bút chì) ----
     editingSub?.let { sub ->
         AlertDialog(
             onDismissRequest = { editingSub = null },
@@ -193,7 +200,6 @@ fun TaskDetailScreenV2(
     val fraction = if (subTotal == 0) 0f else subDone.toFloat() / subTotal
 
     Column(modifier = modifier.fillMaxSize().background(colors.screenBg)) {
-        // ---------- Thanh trên: < Danh sách ............ Sửa ----------
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -236,18 +242,16 @@ fun TaskDetailScreenV2(
             Text(apiStatus, fontSize = 11.sp, color = colors.textMuted)
             Spacer(modifier = Modifier.height(8.dp))
 
-            // ---------- Chips: nhóm · ưu tiên · đã xong ----------
-            Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 CategoryChip(task.category)
                 StatusChip(
                     "Ưu tiên ${task.priority.label.lowercase()}",
                     if (task.priority == Priority.HIGH) Color(0xFFFFE0E0) else colors.divider,
-                    if (task.priority == Priority.HIGH) DangerRed else colors.textMuted
+                    if (task.priority == Priority.HIGH) DangerRedColor else colors.textMuted
                 )
                 if (task.done) StatusChip("Đã xong", Color(0xFFDDF5E8), Color(0xFF1E8E5A))
             }
 
-            // ---------- Tiêu đề lớn ----------
             Spacer(modifier = Modifier.height(10.dp))
             if (editing) {
                 Column(modifier = Modifier.fillMaxWidth().background(colors.cardBg, RoundedCornerShape(16.dp))) {
@@ -270,7 +274,6 @@ fun TaskDetailScreenV2(
                 )
             }
 
-            // ---------- Hạn chót / Nhắc nhở ----------
             Spacer(modifier = Modifier.height(16.dp))
             Column(modifier = Modifier.fillMaxWidth().background(colors.cardBg, RoundedCornerShape(16.dp))) {
                 InfoRow(Icons.Default.DateRange, "Hạn chót", "${task.day.label}, ${task.timeText}", colors)
@@ -278,7 +281,6 @@ fun TaskDetailScreenV2(
                 InfoRow(Icons.Default.Notifications, "Nhắc nhở", if (task.reminder) "Trước 15 phút" else "Tắt", colors)
             }
 
-            // ---------- Ghi chú ----------
             FieldLabel("Ghi chú", colors)
             Column(modifier = Modifier.fillMaxWidth().background(colors.cardBg, RoundedCornerShape(16.dp))) {
                 if (editing) {
@@ -299,7 +301,6 @@ fun TaskDetailScreenV2(
                 }
             }
 
-            // ---------- Việc nhỏ + thanh tiến độ ----------
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -335,7 +336,7 @@ fun TaskDetailScreenV2(
                             sub.title,
                             fontSize = 15.sp,
                             maxLines = 1,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            overflow = TextOverflow.Ellipsis,
                             color = if (sub.done) Color.Gray else colors.textPrimary,
                             textDecoration = if (sub.done) TextDecoration.LineThrough else null,
                             modifier = Modifier.weight(1f)
@@ -349,7 +350,7 @@ fun TaskDetailScreenV2(
                         )
                         Spacer(modifier = Modifier.width(14.dp))
                         Icon(
-                            Icons.Default.Delete, "Xóa việc nhỏ", tint = DangerRed,
+                            Icons.Default.Delete, "Xóa việc nhỏ", tint = DangerRedColor,
                             modifier = Modifier.size(20.dp).clickable {
                                 val updated = task.subtasks.filter { it.id != sub.id }
                                 val allDone = updated.isNotEmpty() && updated.all { it.done }
@@ -360,12 +361,10 @@ fun TaskDetailScreenV2(
                     Box(Modifier.fillMaxWidth().padding(start = 16.dp).height(1.dp).background(colors.divider))
                 }
 
-                // Hàng "+ Thêm việc nhỏ ........ Thêm"
                 val canAdd = newSubtask.isNotBlank()
                 fun addSub() {
                     if (!canAdd) return
                     val nextId = (task.subtasks.maxOfOrNull { it.id } ?: 0) + 1
-                    // Thêm việc nhỏ chưa xong => công việc không còn "xong" nữa
                     saveTask(
                         task.copy(
                             subtasks = task.subtasks + SubTask(nextId, newSubtask.trim(), false),
@@ -400,7 +399,6 @@ fun TaskDetailScreenV2(
             Spacer(modifier = Modifier.height(24.dp))
         }
 
-        // ---------- Nút dưới cùng ----------
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -428,7 +426,7 @@ fun TaskDetailScreenV2(
             Spacer(modifier = Modifier.height(12.dp))
             Text(
                 "Xóa công việc",
-                color = DangerRed,
+                color = DangerRedColor,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier.clickable { showDeleteDialog = true }.padding(4.dp)
