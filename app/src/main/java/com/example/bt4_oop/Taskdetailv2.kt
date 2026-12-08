@@ -105,18 +105,16 @@ fun TaskDetailScreenV2(
     taskId: Int,
     backLabel: String,
     onBack: () -> Unit,
+    onEditTask: (Int) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val colors = rememberAppColors(viewModel)
     val tasks by viewModel.tasks.collectAsState()
     val task = tasks.find { it.id == taskId }
 
-    var editing by remember { mutableStateOf(false) }
-    var titleDraft by remember(task?.id) { mutableStateOf(task?.title ?: "") }
-    var noteDraft by remember(task?.id) { mutableStateOf(task?.note ?: "") }
-    var newSubtask by remember { mutableStateOf("") }
     var editingSub by remember { mutableStateOf<SubTask?>(null) }
     var subDraft by remember { mutableStateOf("") }
+    var newSubtask by remember { mutableStateOf("") }
     var showDeleteDialog by remember { mutableStateOf(false) }
     var apiStatus by remember { mutableStateOf("GET /tasks/$taskId …") }
 
@@ -214,21 +212,12 @@ fun TaskDetailScreenV2(
             }
             Spacer(modifier = Modifier.weight(1f))
             Text(
-                text = if (editing) "Lưu" else "Sửa",
+                text = "Sửa",
                 color = colors.primary,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier.clickable {
-                    if (editing) {
-                        if (titleDraft.isNotBlank()) {
-                            saveTask(task.copy(title = titleDraft.trim(), note = noteDraft.trim()))
-                        }
-                        editing = false
-                    } else {
-                        titleDraft = task.title
-                        noteDraft = task.note
-                        editing = true
-                    }
+                    onEditTask(task.id)
                 }
             )
         }
@@ -253,26 +242,14 @@ fun TaskDetailScreenV2(
             }
 
             Spacer(modifier = Modifier.height(10.dp))
-            if (editing) {
-                Column(modifier = Modifier.fillMaxWidth().background(colors.cardBg, RoundedCornerShape(16.dp))) {
-                    TextField(
-                        value = titleDraft,
-                        onValueChange = { titleDraft = it },
-                        label = { Text("Tên công việc", color = colors.textMuted) },
-                        colors = plainFieldColors(colors),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            } else {
-                Text(
-                    text = task.title,
-                    fontSize = 26.sp,
-                    lineHeight = 32.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (task.done) Color.Gray else colors.textPrimary,
-                    textDecoration = if (task.done) TextDecoration.LineThrough else null
-                )
-            }
+            Text(
+                text = task.title,
+                fontSize = 26.sp,
+                lineHeight = 32.sp,
+                fontWeight = FontWeight.Bold,
+                color = if (task.done) Color.Gray else colors.textPrimary,
+                textDecoration = if (task.done) TextDecoration.LineThrough else null
+            )
 
             Spacer(modifier = Modifier.height(16.dp))
             Column(modifier = Modifier.fillMaxWidth().background(colors.cardBg, RoundedCornerShape(16.dp))) {
@@ -283,22 +260,12 @@ fun TaskDetailScreenV2(
 
             FieldLabel("Ghi chú", colors)
             Column(modifier = Modifier.fillMaxWidth().background(colors.cardBg, RoundedCornerShape(16.dp))) {
-                if (editing) {
-                    TextField(
-                        value = noteDraft,
-                        onValueChange = { noteDraft = it },
-                        placeholder = { Text("Thêm ghi chú...", color = colors.textMuted) },
-                        colors = plainFieldColors(colors),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                } else {
-                    Text(
-                        text = task.note.ifBlank { "Chưa có ghi chú." },
-                        fontSize = 15.sp,
-                        color = if (task.note.isBlank()) colors.textMuted else colors.textPrimary,
-                        modifier = Modifier.padding(16.dp)
-                    )
-                }
+                Text(
+                    text = task.note.ifBlank { "Chưa có ghi chú." },
+                    fontSize = 15.sp,
+                    color = if (task.note.isBlank()) colors.textMuted else colors.textPrimary,
+                    modifier = Modifier.padding(16.dp)
+                )
             }
 
             Row(

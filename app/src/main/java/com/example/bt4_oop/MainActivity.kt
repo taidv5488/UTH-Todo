@@ -22,6 +22,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.bt4_oop.data.model.onboardingPages
+import com.example.bt4_oop.ui.screens.EditTaskScreen
 import com.example.bt4_oop.ui.screens.HomeScreen
 import com.example.bt4_oop.ui.screens.NewTaskScreen
 import com.example.bt4_oop.ui.screens.OnboardingScreen
@@ -92,6 +93,9 @@ sealed class Screen(val route: String) {
     object Profile : Screen("profile_screen")
     object TaskDetail : Screen("task_detail/{taskId}?from={from}") {
         fun createRoute(id: Int, from: String) = "task_detail/$id?from=$from"
+    }
+    object EditTask : Screen("edit_task/{taskId}") {
+        fun createRoute(id: Int) = "edit_task/$id"
     }
 }
 
@@ -216,7 +220,24 @@ fun AppNavigation(
                 viewModel = todoViewModel,
                 taskId = id,
                 backLabel = if (from == "list") "Danh sách" else "Trang chủ",
-                onBack = { navController.popBackStack() }
+                onBack = { navController.popBackStack() },
+                onEditTask = { taskId -> navController.navigate(Screen.EditTask.createRoute(taskId)) }
+            )
+        }
+
+        // Màn 10: Sửa công việc
+        composable(
+            route = Screen.EditTask.route,
+            arguments = listOf(
+                navArgument("taskId") { type = NavType.IntType }
+            )
+        ) { entry ->
+            val id = entry.arguments?.getInt("taskId") ?: -1
+            EditTaskScreen(
+                viewModel = todoViewModel,
+                taskId = id,
+                onCancel = { navController.popBackStack() },
+                onSaveSuccess = { navController.popBackStack() }
             )
         }
     }

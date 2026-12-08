@@ -79,6 +79,7 @@ fun TodoShell(
     modifier: Modifier = Modifier
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    var listCategoryFilter by rememberSaveable { mutableIntStateOf(-1) }
     val colors = rememberAppColors(viewModel)
 
     Column(modifier = modifier.fillMaxSize().background(colors.screenBg)) {
@@ -88,11 +89,24 @@ fun TodoShell(
                     viewModel = viewModel,
                     colors = colors,
                     onOpenProfile = onOpenProfile,
-                    onSeeAll = { tab = 1 },
+                    onSeeAll = {
+                        listCategoryFilter = -1
+                        tab = 1
+                    },
+                    onSelectCategory = { category ->
+                        listCategoryFilter = category.ordinal
+                        tab = 1
+                    },
                     onOpenNotifications = { tab = 2 },
                     onOpenTask = { onOpenTask(it, "home") }
                 )
-                1 -> ListTab(viewModel = viewModel, colors = colors, onOpenTask = { onOpenTask(it, "list") })
+                1 -> ListTab(
+                    viewModel = viewModel,
+                    colors = colors,
+                    selectedFilter = listCategoryFilter,
+                    onFilterChange = { listCategoryFilter = it },
+                    onOpenTask = { onOpenTask(it, "list") }
+                )
                 2 -> NotificationsTab(viewModel = viewModel, colors = colors)
                 else -> SettingsTab(viewModel = viewModel, colors = colors, onOpenProfile = onOpenProfile)
             }
@@ -160,6 +174,7 @@ fun HomeTab(
     colors: AppColors,
     onOpenProfile: () -> Unit,
     onSeeAll: () -> Unit,
+    onSelectCategory: (Category) -> Unit = {},
     onOpenNotifications: () -> Unit,
     onOpenTask: (Int) -> Unit
 ) {
@@ -222,8 +237,20 @@ fun HomeTab(
 
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                CategoryCard(Category.STUDY, tasks.count { it.category == Category.STUDY && !it.done }, colors, Modifier.weight(1f))
-                CategoryCard(Category.LIFE, tasks.count { it.category == Category.LIFE && !it.done }, colors, Modifier.weight(1f))
+                CategoryCard(
+                    Category.STUDY,
+                    tasks.count { it.category == Category.STUDY && !it.done },
+                    colors,
+                    Modifier.weight(1f),
+                    onClick = { onSelectCategory(Category.STUDY) }
+                )
+                CategoryCard(
+                    Category.LIFE,
+                    tasks.count { it.category == Category.LIFE && !it.done },
+                    colors,
+                    Modifier.weight(1f),
+                    onClick = { onSelectCategory(Category.LIFE) }
+                )
             }
         }
 
@@ -244,9 +271,19 @@ fun HomeTab(
 }
 
 @Composable
-fun CategoryCard(category: Category, remaining: Int, colors: AppColors, modifier: Modifier = Modifier) {
+fun CategoryCard(
+    category: Category,
+    remaining: Int,
+    colors: AppColors,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit = {}
+) {
     Column(
-        modifier = modifier.background(colors.cardBg, RoundedCornerShape(16.dp)).padding(14.dp)
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(colors.cardBg)
+            .clickable(onClick = onClick)
+            .padding(14.dp)
     ) {
         Box(
             modifier = Modifier.size(36.dp).background(category.bg, RoundedCornerShape(10.dp)),
@@ -264,14 +301,19 @@ fun CategoryCard(category: Category, remaining: Int, colors: AppColors, modifier
 }
 
 @Composable
-fun ListTab(viewModel: TodoViewModel, colors: AppColors, onOpenTask: (Int) -> Unit) {
+fun ListTab(
+    viewModel: TodoViewModel,
+    colors: AppColors,
+    selectedFilter: Int = -1,
+    onFilterChange: (Int) -> Unit = {},
+    onOpenTask: (Int) -> Unit
+) {
     val tasks by viewModel.tasks.collectAsState()
     var query by rememberSaveable { mutableStateOf("") }
-    var filter by rememberSaveable { mutableIntStateOf(-1) }
 
     val filtered = tasks.filter { t ->
         t.title.contains(query, ignoreCase = true) &&
-                (filter == -1 || t.category.ordinal == filter)
+                (selectedFilter == -1 || t.category.ordinal == selectedFilter)
     }
     val pending = filtered.filter { !it.done }
     val done = filtered.filter { it.done }
@@ -309,9 +351,9 @@ fun ListTab(viewModel: TodoViewModel, colors: AppColors, onOpenTask: (Int) -> Un
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterPill("Tất cả", filter == -1, colors) { filter = -1 }
-                FilterPill("Học tập", filter == 0, colors) { filter = 0 }
-                FilterPill("Cuộc sống", filter == 1, colors) { filter = 1 }
+                FilterPill("Tất cả", selectedFilter == -1, colors) { onFilterChange(-1) }
+                FilterPill("Học tập", selectedFilter == 0, colors) { onFilterChange(0) }
+                FilterPill("Cuộc sống", selectedFilter == 1, colors) { onFilterChange(1) }
             }
         }
 
